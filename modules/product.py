@@ -68,7 +68,12 @@ class Product:
         ).pack(fill=X)
 
         form = Frame(left, bg="white")
-        form.pack(fill=BOTH, expand=True, padx=10, pady=15)
+        form.place(
+                x=10,
+                y=50,
+                width=396,
+                height=480
+            ) 
 
         
 
@@ -184,11 +189,14 @@ class Product:
             pady=10
         )
 
-        
-
         btn_frame = Frame(left, bg="white")
-        btn_frame.pack(fill=X, pady=10)
-
+        btn_frame.place(
+            x=10,
+            y=545,
+            width=396,
+            height=60
+        )
+        
         Button(
             btn_frame,
             text="Save",
