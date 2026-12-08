@@ -1,16 +1,3 @@
-import mysql.connector
+from modules.db import connect_db, hash_password, verify_password
 
-def connect_db():
-    try:
-        con = mysql.connector.connect(
-            host="localhost",
-            port=3306,
-            user="root",
-            password="msd7",
-            database="supermarket"
-        )
-        return con
-
-    except mysql.connector.Error as e:
-        print("Database Error:", e)
-        return None
+__all__ = ["connect_db", "hash_password", "verify_password"]

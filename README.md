@@ -68,18 +68,21 @@ git clone https://github.com/mano77896/SuperMarket.git
 2. Install required packages
 
 ```bash
-pip install pillow
-pip install tkcalendar
-pip install mysql-connector-python
+pip install -r requirements.txt
 ```
 
-3. Create the MySQL database.
+3. Run the automated setup script:
 
-4. Update the database credentials in `database/db.py`.
+```powershell
+.\setup.ps1
+```
 
-5. Run the application
+The script prompts for the MySQL password, imports `schema.sql`, creates `.env`, and asks for the initial administrator username and password.
+Passwords are stored as salted hashes; legacy plaintext passwords are migrated after a successful login.
 
-```bash
+4. Run the application:
+
+```powershell
 python login.py
 ```
 

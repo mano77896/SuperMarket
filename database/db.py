@@ -1,16 +1,10 @@
-import mysql.connector
+from pathlib import Path
+import sys
 
-def connect_db():
-    try:
-        con = mysql.connector.connect(
-            host="localhost",
-            port=3306,
-            user="root",
-            password="msd7",
-            database="supermarket"
-        )
-        return con
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
-    except mysql.connector.Error as e:
-        print("Database Error:", e)
-        return None
+from modules.db import connect_db, hash_password, verify_password
+
+__all__ = ["connect_db", "hash_password", "verify_password"]

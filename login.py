@@ -1,6 +1,8 @@
 from tkinter import *
 from tkinter import messagebox
-from db import connect_db
+import hmac
+
+from db import connect_db, hash_password, verify_password
 
 class Login:
 
@@ -99,50 +101,74 @@ class Login:
 
     def login(self):
 
-        user = self.username.get()
+        user = self.username.get().strip()
         pwd = self.password.get()
 
-        if user == "" or pwd == "":
-            messagebox.showerror(
-                "Error",
-                "All fields are required."
-            )
+        if not user or not pwd:
+            messagebox.showerror("Error", "All fields are required.")
             return
 
         con = connect_db()
 
         if con is None:
-            messagebox.showerror(
-                "Database",
-                "Connection Failed."
-            )
+            messagebox.showerror("Database", "Connection Failed.")
             return
 
-        cur = con.cursor()
+        try:
+            cur = con.cursor()
 
-        cur.execute(
-            "SELECT * FROM users WHERE username=%s AND password=%s",
-            (user, pwd)
-        )
+            cur.execute("SHOW COLUMNS FROM users LIKE 'password_hash'")
+            has_hash_column = cur.fetchone() is not None
 
-        row = cur.fetchone()
+            if has_hash_column:
+                cur.execute(
+                    "SELECT id, password_hash, password FROM users WHERE username=%s",
+                    (user,),
+                )
+                row = cur.fetchone()
 
-        if row is None:
-            messagebox.showerror(
-                "Login Failed",
-                "Invalid Username or Password"
-            )
-        else:
-            messagebox.showinfo(
-                "Success",
-                "Login Successful"
-            )
+                if row:
+                    user_id, password_hash, legacy_password = row
+                    valid = verify_password(pwd, password_hash)
 
+                    if not valid and legacy_password:
+                        valid = hmac.compare_digest(str(legacy_password), pwd)
+                        if valid:
+                            cur.execute(
+                                "UPDATE users SET password_hash=%s, password=NULL WHERE id=%s",
+                                (hash_password(pwd), user_id),
+                            )
+                            con.commit()
+                else:
+                    valid = False
+            else:
+                cur.execute(
+                    "SELECT id, password FROM users WHERE username=%s",
+                    (user,),
+                )
+                row = cur.fetchone()
+
+                if row:
+                    valid = hmac.compare_digest(str(row[1]), pwd)
+                else:
+                    valid = False
+
+            if not valid:
+                messagebox.showerror(
+                    "Login Failed",
+                    "Invalid Username or Password",
+                )
+                return
+
+            messagebox.showinfo("Success", "Login Successful")
             self.root.destroy()
 
             import dashboard
-
-        con.close()
+        except Exception as error:
+            messagebox.showerror("Database", "Login could not be completed.")
+            print("Login Error:", error)
+        finally:
+            con.close()
 
 
 root = Tk()
