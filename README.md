@@ -99,6 +99,16 @@ Passwords are stored as salted hashes; legacy plaintext passwords are migrated a
 python login.py
 ```
 
+## Testing
+
+Run the automated test suite with:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Database tests require MySQL, the configured `.env` file, and the project schema.
+
 ---
 
 ##  Project Status

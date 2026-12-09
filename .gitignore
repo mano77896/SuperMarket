@@ -5,6 +5,15 @@ __pycache__/
 # VS Code settings
 .vscode/
 
-# Python virtual environment
+# Local virtual environments
+.venv/
 venv/
+
+# Test and coverage output
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment variable files
 .env
+.env.*
