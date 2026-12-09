@@ -87,3 +87,51 @@ CREATE TABLE IF NOT EXISTS products (
     CONSTRAINT chk_product_prices CHECK (purchase_price >= 0 AND selling_price >= 0),
     CONSTRAINT chk_product_quantity CHECK (quantity >= 0)
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS sales (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    invoice_no VARCHAR(40) NOT NULL UNIQUE,
+    customer_id INT NULL,
+    subtotal DECIMAL(12,2) NOT NULL DEFAULT 0,
+    tax_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    discount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    total_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    paid_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    payment_method VARCHAR(30) NOT NULL DEFAULT 'Cash',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_sales_customer FOREIGN KEY (customer_id)
+        REFERENCES customers(id) ON DELETE SET NULL,
+    CONSTRAINT chk_sales_amounts CHECK (
+        subtotal >= 0 AND tax_amount >= 0 AND discount >= 0
+        AND total_amount >= 0 AND paid_amount >= 0
+    )
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS sale_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    sale_id INT NOT NULL,
+    product_id INT NULL,
+    barcode VARCHAR(100),
+    product_name VARCHAR(150) NOT NULL,
+    quantity INT NOT NULL,
+    unit_price DECIMAL(10,2) NOT NULL,
+    gst_percent DECIMAL(5,2) NOT NULL DEFAULT 0,
+    line_total DECIMAL(12,2) NOT NULL,
+    CONSTRAINT fk_sale_items_sale FOREIGN KEY (sale_id)
+        REFERENCES sales(id) ON DELETE CASCADE,
+    CONSTRAINT fk_sale_items_product FOREIGN KEY (product_id)
+        REFERENCES products(id) ON DELETE SET NULL,
+    CONSTRAINT chk_sale_item_quantity CHECK (quantity > 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS shop_settings (
+    setting_key VARCHAR(100) PRIMARY KEY,
+    setting_value VARCHAR(255) NOT NULL
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO shop_settings (setting_key, setting_value) VALUES
+    ('shop_name', 'Super Market'),
+    ('shop_address', ''),
+    ('shop_phone', ''),
+    ('shop_gst', ''),
+    ('low_stock_limit', '10');

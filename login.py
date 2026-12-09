@@ -120,15 +120,17 @@ class Login:
             cur.execute("SHOW COLUMNS FROM users LIKE 'password_hash'")
             has_hash_column = cur.fetchone() is not None
 
+            role = "cashier"
+
             if has_hash_column:
                 cur.execute(
-                    "SELECT id, password_hash, password FROM users WHERE username=%s",
+                    "SELECT id, password_hash, password, role FROM users WHERE username=%s",
                     (user,),
                 )
                 row = cur.fetchone()
 
                 if row:
-                    user_id, password_hash, legacy_password = row
+                    user_id, password_hash, legacy_password, role = row
                     valid = verify_password(pwd, password_hash)
 
                     if not valid and legacy_password:
@@ -161,9 +163,10 @@ class Login:
                 return
 
             messagebox.showinfo("Success", "Login Successful")
+            self.root.dashboard_requested = True
+            self.root.dashboard_user = user
+            self.root.dashboard_role = role or "cashier"
             self.root.destroy()
-
-            import dashboard
         except Exception as error:
             messagebox.showerror("Database", "Login could not be completed.")
             print("Login Error:", error)
@@ -171,6 +174,23 @@ class Login:
             con.close()
 
 
-root = Tk()
-obj = Login(root)
-root.mainloop()
+def main():
+    root = Tk()
+    root.dashboard_requested = False
+    Login(root)
+    root.mainloop()
+
+    if getattr(root, "dashboard_requested", False):
+        import dashboard
+
+        dashboard_root = Tk()
+        dashboard.Dashboard(
+            dashboard_root,
+            username=getattr(root, "dashboard_user", ""),
+            role=getattr(root, "dashboard_role", "cashier"),
+        )
+        dashboard_root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

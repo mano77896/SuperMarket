@@ -20,8 +20,21 @@ A desktop-based Super Market Billing System developed using **Python**, **Tkinte
   - Delete Customer
   - Search Customer
 - 🚚 Supplier Management *(Under Development)*
-- 🧾 Billing Module *(Coming Soon)*
-- 📈 Sales Report *(Coming Soon)*
+- 🧾 Billing Module
+  - Product search and cart
+  - GST and discount calculations
+  - Checkout and stock deduction
+  - Cash, Card, and UPI payments
+- 📈 Sales Reports
+  - Date-range and payment filters
+  - Invoice history and invoice details
+  - Sales, GST, and discount summaries
+  - Top-products report
+  - CSV export
+- ⚙ Settings and Roles
+  - Shop profile and low-stock limit
+  - Admin and cashier accounts
+  - Password updates and user management
 
 ---
 
@@ -100,9 +113,11 @@ python login.py
 
 ✅ Supplier Module completed 
 
-🔜 Billing Module Under progress
+✅ Billing Module Completed
 
-🔜 Sales Report
+✅ Sales Reports Completed
+
+✅ Settings and Role Management Completed
 
 ---
 
