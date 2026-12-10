@@ -3,6 +3,7 @@ from tkinter import messagebox
 from datetime import datetime
 
 from db import connect_db
+from modules.theme import ROOT_BG, SURFACE, HEADER, SIDEBAR, MENU, PRIMARY, PRIMARY_DARK, SUCCESS, WARNING, TEXT, MUTED, BORDER, ACTIVE
 
 
 class Dashboard:
@@ -12,88 +13,126 @@ class Dashboard:
         self.root = root
         self.username = username
         self.role = role.lower() if role else "cashier"
+        self.open_windows = {}
 
         self.root.title("Super Market Billing System")
         self.root.geometry("1350x700")
         self.root.state("zoomed")
-        self.root.configure(bg="#ecf0f1")
+        self.root.configure(bg=ROOT_BG)
 
-        self.open_windows = {}
+        topbar = Frame(self.root, bg=HEADER, height=72)
+        topbar.pack(fill=X)
+        topbar.pack_propagate(False)
 
-        # ================= HEADER =================
-        title = Label(
-            self.root,
-            text="SUPER MARKET BILLING SYSTEM",
-            bg="#2c3e50",
-            fg="white",
-            font=("Arial", 24, "bold"),
-            pady=12
-        )
-        title.pack(fill=X)
+        Label(
+            topbar,
+            text="SUPER MARKET",
+            bg=HEADER,
+            fg="#ffffff",
+            font=("Arial", 20, "bold"),
+            padx=24,
+        ).pack(side=LEFT, fill=Y)
 
-        # ================= DATE & TIME =================
+        Label(
+            topbar,
+            text="Management Dashboard",
+            bg=HEADER,
+            fg="#9fb3c8",
+            font=("Arial", 11),
+        ).pack(side=LEFT, fill=Y, pady=(26, 0))
+
         self.time_lbl = Label(
-            self.root,
-            font=("Arial", 12, "bold"),
-            bg="#34495e",
-            fg="white",
-            pady=5
+            topbar,
+            font=("Arial", 11, "bold"),
+            bg=HEADER,
+            fg="#dbe8f5",
+            padx=24,
         )
-        self.time_lbl.pack(fill=X)
+        self.time_lbl.pack(side=RIGHT, fill=Y)
 
         self.update_time()
 
         # ================= SIDEBAR =================
-        sidebar = Frame(self.root, bg="#34495e", width=220)
+        sidebar = Frame(self.root, bg=SIDEBAR, width=250)
         sidebar.pack(side=LEFT, fill=Y)
+        sidebar.pack_propagate(False)
 
         Label(
             sidebar,
             text="MENU",
-            bg="#34495e",
+            bg=SIDEBAR,
             fg="white",
             font=("Arial", 18, "bold")
-        ).pack(pady=20)
+        ).pack(pady=(15, 8))
 
         Label(
             sidebar,
             text="{} ({})".format(self.username or "User", self.role.title()),
-            bg="#34495e",
-            fg="#bdc3c7",
+            bg=SIDEBAR,
+            fg="#cbd3df",
             font=("Arial", 10, "bold")
-        ).pack(pady=(0, 10))
+        ).pack(pady=(0, 8))
 
-        self.menu_button(sidebar, "🏠 Dashboard", self.show_dashboard)
+        menu_area = Frame(sidebar, bg=SIDEBAR)
+        menu_area.pack(fill=BOTH, expand=True, padx=10, pady=(4, 4))
+
+        menu_frame = Frame(menu_area, bg=SIDEBAR)
+        menu_frame.pack(fill=BOTH, expand=True)
+
+        self.menu_button(menu_frame, "🏠 Dashboard", self.show_dashboard)
         if self.role == "admin":
-            self.menu_button(sidebar, "📦 Products", lambda: self.open_module("Products", "modules.product", "Product"))
-            self.menu_button(sidebar, "👥 Customers", lambda: self.open_module("Customers", "modules.customer", "Customer"))
-            self.menu_button(sidebar, "🚚 Suppliers", lambda: self.open_module("Suppliers", "modules.supplier", "Supplier"))
-        self.menu_button(sidebar, "🛒 Billing", lambda: self.open_module("Billing", "modules.billing", "Billing"))
+            self.menu_button(menu_frame, "📦 Products", lambda: self.open_module("Products", "modules.product", "Product"))
+            self.menu_button(menu_frame, "👥 Customers", lambda: self.open_module("Customers", "modules.customer", "Customer"))
+            self.menu_button(menu_frame, "🚚 Suppliers", lambda: self.open_module("Suppliers", "modules.supplier", "Supplier"))
+            self.menu_button(menu_frame, "📥 Purchases", lambda: self.open_module("Purchases", "modules.purchase", "Purchase"))
+            self.menu_button(menu_frame, "📑 Purchase Reports", lambda: self.open_module("Purchase Reports", "modules.purchase_reports", "PurchaseReports"))
+            self.menu_button(menu_frame, "📦 Inventory", lambda: self.open_module("Inventory", "modules.inventory", "Inventory"))
+            self.menu_button(menu_frame, "💾 Backup & Restore", lambda: self.open_module("Backup", "modules.backup", "Backup"))
+        self.menu_button(menu_frame, "🛒 Billing", lambda: self.open_module("Billing", "modules.billing", "Billing"))
+        self.menu_button(menu_frame, "↩ Returns", lambda: self.open_module("Returns", "modules.returns", "Returns"))
         if self.role == "admin":
-            self.menu_button(sidebar, "📊 Reports", lambda: self.open_module("Reports", "modules.reports", "Reports"))
-            self.menu_button(sidebar, "⚙ Settings", lambda: self.open_module("Settings", "modules.settings", "Settings"))
-        self.menu_button(sidebar, "🚪 Logout", self.logout)
+            self.menu_button(menu_frame, "📊 Reports", lambda: self.open_module("Reports", "modules.reports", "Reports"))
+            self.menu_button(menu_frame, "⚙ Settings", lambda: self.open_module("Settings", "modules.settings", "Settings"))
+
+        logout_area = Frame(sidebar, bg=SIDEBAR)
+        logout_area.pack(side=BOTTOM, fill=X, pady=(8, 12), padx=10)
+        self.menu_button(logout_area, "🚪 Logout", self.logout)
 
         # ================= CONTENT =================
-        self.content = Frame(self.root, bg="#ecf0f1")
+        self.content = Frame(self.root, bg=ROOT_BG)
         self.content.pack(side=LEFT, fill=BOTH, expand=True)
 
+        header = Frame(self.content, bg=SURFACE, height=82)
+        header.pack(fill=X, padx=24, pady=(20, 12))
+        header.pack_propagate(False)
+
         Label(
-            self.content,
-            text="Dashboard",
-            bg="#ecf0f1",
-            fg="#2c3e50",
-            font=("Arial", 22, "bold")
-        ).pack(pady=20)
+            header,
+            text="Dashboard Overview",
+            bg="#ffffff",
+            fg="#1f2d3d",
+            font=("Arial", 20, "bold"),
+        ).pack(side=LEFT, padx=22, pady=(14, 0))
 
-        # ================= CARDS =================
-        card_frame = Frame(self.content, bg="#ecf0f1")
-        card_frame.pack(pady=20)
+        Label(
+            header,
+            text="Today’s store summary",
+            bg="#ffffff",
+            fg="#7b8a99",
+            font=("Arial", 11),
+        ).pack(side=LEFT, pady=(20, 0))
 
-        self.product_card = self.create_card(card_frame, "Products", "0", "#3498db", 0, 0)
-        self.customer_card = self.create_card(card_frame, "Customers", "0", "#27ae60", 0, 1)
-        self.supplier_card = self.create_card(card_frame, "Suppliers", "0", "#9b59b6", 1, 0)
-        self.sales_card = self.create_card(card_frame, "Today's Sales", "₹0", "#e67e22", 1, 1)
+        card_frame = Frame(self.content, bg=ROOT_BG)
+        card_frame.pack(fill=BOTH, expand=True, padx=24, pady=(4, 20))
+        card_frame.grid_columnconfigure(0, weight=1)
+        card_frame.grid_columnconfigure(1, weight=1)
+        card_frame.grid_columnconfigure(2, weight=1)
+
+        self.product_card = self.create_card(card_frame, "Products", "0", "#3b82f6", 0, 0, "📦")
+        self.customer_card = self.create_card(card_frame, "Customers", "0", "#10b981", 0, 1, "👥")
+        self.supplier_card = self.create_card(card_frame, "Suppliers", "0", "#8b5cf6", 0, 2, "🚚")
+        self.sales_card = self.create_card(card_frame, "Today's Sales", "₹0", "#f59e0b", 1, 0, "🛒")
+        self.purchase_card = self.create_card(card_frame, "Today's Purchases", "₹0", "#14b8a6", 1, 1, "📥")
 
         self.refresh_cards()
 
@@ -103,43 +142,66 @@ class Dashboard:
         Button(
             parent,
             text=text,
-            font=("Arial", 12, "bold"),
-            bg="#2c3e50",
+            font=("Arial", 11, "bold"),
+            bg=MENU,
             fg="white",
-            activebackground="#1abc9c",
-            width=20,
-            pady=10,
+            activebackground=ACTIVE,
+            width=18,
+            pady=8,
             relief=FLAT,
             command=command
-        ).pack(pady=5)
+        ).pack(pady=5, fill=X)
 
     # ================= CARD =================
 
-    def create_card(self, parent, title, value, color, row, col):
-        card = Frame(parent, bg=color, width=260, height=150)
-        card.grid(row=row, column=col, padx=30, pady=20)
+    def create_card(self, parent, title, value, color, row, col, icon=""):
+        card = Frame(parent, bg="#ffffff", width=300, height=145, bd=0, highlightthickness=1, highlightbackground="#e3eaf2")
+        card.grid(row=row, column=col, padx=16, pady=12, sticky="nsew")
         card.grid_propagate(False)
+
+        accent = Frame(card, bg=color, width=7)
+        accent.place(x=0, y=0, relheight=1)
+
+        icon_box = Label(
+            card,
+            text=icon,
+            bg="#f1f5f9",
+            fg=color,
+            font=("Arial", 19),
+            width=3,
+            height=1,
+        )
+        icon_box.place(x=28, y=24)
 
         Label(
             card,
             text=title,
-            bg=color,
-            fg="white",
-            font=("Arial", 18, "bold")
-        ).pack(pady=20)
+            bg="#ffffff",
+            fg="#64748b",
+            font=("Arial", 12, "bold"),
+        ).place(x=82, y=28)
 
         value_label = Label(
             card,
             text=value,
-            bg=color,
-            fg="white",
-            font=("Arial", 26, "bold")
+            bg="#ffffff",
+            fg="#1f2937",
+            font=("Arial", 24, "bold"),
         )
-        value_label.pack()
+        value_label.place(x=82, y=63)
+
+        Label(
+            card,
+            text="Live store data",
+            bg="#ffffff",
+            fg="#94a3b8",
+            font=("Arial", 9),
+        ).place(x=82, y=105)
+
         return value_label
 
     def refresh_cards(self):
-        counts = {"products": "0", "customers": "0", "suppliers": "0", "sales": "₹0.00"}
+        counts = {"products": "0", "customers": "0", "suppliers": "0", "sales": "₹0.00", "purchases": "₹0.00"}
         con = connect_db()
 
         if con is not None:
@@ -160,6 +222,13 @@ class Dashboard:
                 )
                 today_sales = cur.fetchone()[0]
 
+                cur.execute(
+                    """SELECT COALESCE(SUM(total_amount), 0)
+                       FROM purchases
+                       WHERE DATE(created_at) = CURDATE()"""
+                )
+                today_purchases = cur.fetchone()[0]
+
                 cur.execute("SELECT setting_value FROM shop_settings WHERE setting_key='low_stock_limit'")
                 limit_row = cur.fetchone()
                 low_stock_limit = int(limit_row[0]) if limit_row else 10
@@ -168,6 +237,7 @@ class Dashboard:
                 low_stock_count = cur.fetchone()[0]
 
                 counts["sales"] = "₹{:.2f} | ⚠ {}".format(today_sales, low_stock_count)
+                counts["purchases"] = "₹{:.2f}".format(today_purchases)
             except Exception as error:
                 print("Dashboard database error:", error)
             finally:
@@ -177,6 +247,7 @@ class Dashboard:
         self.customer_card.config(text=counts["customers"])
         self.supplier_card.config(text=counts["suppliers"])
         self.sales_card.config(text=counts["sales"])
+        self.purchase_card.config(text=counts["purchases"])
 
     # ================= OPEN MODULE =================
 
@@ -191,11 +262,16 @@ class Dashboard:
                 del self.open_windows[title]
 
         import importlib
-        module = importlib.import_module(module_name)
-        window_class = getattr(module, class_name)
+        try:
+            module = importlib.import_module(module_name)
+            window_class = getattr(module, class_name)
 
-        window = Toplevel(self.root)
-        window_class(window)
+            window = Toplevel(self.root)
+            window_class(window)
+        except Exception as error:
+            messagebox.showerror("Module Error", "Could not open {}:\n{}".format(title, error))
+            return
+
         window.title("Super Market Billing System - {} Management".format(title))
         window.transient(self.root)
 

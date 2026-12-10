@@ -6,6 +6,8 @@ import csv
 from tkcalendar import DateEntry
 
 from db import connect_db
+from modules.invoice import generate_invoice_pdf, open_pdf
+from modules.theme import ROOT_BG, SURFACE, HEADER, PRIMARY, SUCCESS, DANGER, SECONDARY, TEXT
 
 
 class Reports:
@@ -14,7 +16,7 @@ class Reports:
         self.root = root
         self.root.title("Super Market Sales Reports")
         self.root.geometry("1350x700")
-        self.root.configure(bg="#ecf0f1")
+        self.root.configure(bg=ROOT_BG)
         self.root.resizable(False, False)
 
         title = Label(
@@ -80,6 +82,7 @@ class Reports:
         self.invoice_card = self.create_card(cards, "Invoices", "0", "#3498db", 1)
         self.gst_card = self.create_card(cards, "GST Collected", "₹0.00", "#9b59b6", 2)
         self.discount_card = self.create_card(cards, "Discounts", "₹0.00", "#e67e22", 3)
+        self.refund_card = self.create_card(cards, "Refunds", "₹0.00", "#c0392b", 4)
 
         left = Frame(self.root, bg="white", bd=2, relief=RIDGE)
         left.place(x=10, y=280, width=930, height=410)
@@ -146,7 +149,7 @@ class Reports:
         self.generate_report()
 
     def create_card(self, parent, title, value, color, column):
-        card = Frame(parent, bg=color, width=300, height=90)
+        card = Frame(parent, bg=color, width=240, height=90)
         card.grid(row=0, column=column, padx=12)
         card.grid_propagate(False)
         Label(card, text=title, bg=color, fg="white",
@@ -209,10 +212,21 @@ class Reports:
             total_gst = sum((row[5] for row in rows), 0)
             total_discount = sum((row[6] for row in rows), 0)
 
+            cur.execute(
+                """SELECT COALESCE(SUM(r.refund_amount), 0)
+                   FROM refunds r
+                   JOIN sales s ON s.id=r.sale_id
+                   WHERE DATE(r.created_at) BETWEEN %s AND %s""",
+                (from_value, to_value),
+            )
+            refund_row = cur.fetchone()
+            total_refunds = refund_row[0] if refund_row else 0
+
             self.sales_card.config(text="₹{:.2f}".format(total_sales))
             self.invoice_card.config(text=str(len(rows)))
             self.gst_card.config(text="₹{:.2f}".format(total_gst))
             self.discount_card.config(text="₹{:.2f}".format(total_discount))
+            self.refund_card.config(text="₹{:.2f}".format(total_refunds))
 
             for row in rows:
                 created = row[2]
@@ -339,6 +353,93 @@ class Reports:
                 "{:.2f}".format(row[4]), "{:.2f}".format(row[5]),
             ))
         table.pack(fill=BOTH, expand=True)
+
+        Button(
+            detail,
+            text="DOWNLOAD PDF",
+            command=lambda: self.download_invoice_pdf(sale_id, values),
+            bg="#27ae60",
+            fg="white",
+            font=("Arial", 11, "bold"),
+            width=20,
+        ).pack(pady=10)
+
+    def download_invoice_pdf(self, sale_id, table_values):
+        filename = filedialog.asksaveasfilename(
+            title="Save Invoice PDF",
+            defaultextension=".pdf",
+            filetypes=(("PDF Files", "*.pdf"),),
+            initialfile="{}.pdf".format(table_values[1]),
+        )
+        if not filename:
+            return
+
+        con = connect_db()
+        if con is None:
+            return
+
+        try:
+            cur = con.cursor()
+            cur.execute(
+                """SELECT s.invoice_no, s.created_at,
+                          COALESCE(c.customer_name, 'Walk-in Customer'),
+                          s.subtotal, s.tax_amount, s.discount,
+                          s.total_amount, s.paid_amount, s.payment_method
+                   FROM sales s
+                   LEFT JOIN customers c ON c.id=s.customer_id
+                   WHERE s.id=%s""",
+                (sale_id,),
+            )
+            sale = cur.fetchone()
+            if sale is None:
+                messagebox.showerror("Error", "Invoice could not be found.")
+                return
+
+            cur.execute(
+                """SELECT barcode, product_name, quantity, unit_price,
+                          gst_percent, line_total
+                   FROM sale_items WHERE sale_id=%s""",
+                (sale_id,),
+            )
+            item_rows = cur.fetchall()
+
+            cur.execute("SELECT setting_key, setting_value FROM shop_settings")
+            shop = dict(cur.fetchall())
+
+            items = [
+                {
+                    "barcode": row[0],
+                    "product_name": row[1],
+                    "quantity": row[2],
+                    "unit_price": row[3],
+                    "gst_percent": row[4],
+                    "line_total": row[5],
+                }
+                for row in item_rows
+            ]
+
+            pdf_path = generate_invoice_pdf(
+                filename,
+                {
+                    "invoice_no": sale[0],
+                    "created_at": sale[1],
+                    "customer_name": sale[2],
+                    "subtotal": sale[3],
+                    "tax_amount": sale[4],
+                    "discount": sale[5],
+                    "total_amount": sale[6],
+                    "paid_amount": sale[7],
+                    "payment_method": sale[8],
+                    "shop": shop,
+                    "items": items,
+                },
+            )
+            open_pdf(pdf_path)
+            messagebox.showinfo("PDF Created", "Invoice saved to:\n{}".format(pdf_path))
+        except Exception as error:
+            messagebox.showerror("PDF Error", str(error))
+        finally:
+            con.close()
 
 
 if __name__ == "__main__":

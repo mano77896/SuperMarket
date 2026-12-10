@@ -2,6 +2,7 @@ from tkinter import *
 from tkinter import ttk, messagebox
 
 from db import connect_db, hash_password
+from modules.theme import ROOT_BG, SURFACE, HEADER, PRIMARY, SUCCESS, DANGER, SECONDARY, TEXT
 
 
 class Settings:
@@ -10,7 +11,7 @@ class Settings:
         self.root = root
         self.root.title("Super Market Settings")
         self.root.geometry("1000x650")
-        self.root.configure(bg="#ecf0f1")
+        self.root.configure(bg=ROOT_BG)
         self.root.resizable(False, False)
 
         title = Label(self.root, text="SETTINGS & USER MANAGEMENT", bg="#2c3e50",

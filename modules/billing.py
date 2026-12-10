@@ -5,6 +5,9 @@ from datetime import datetime
 import uuid
 
 from db import connect_db
+from modules.invoice import INVOICE_DIR, generate_invoice_pdf, open_pdf
+from modules.barcode import normalize_barcode
+from modules.theme import ROOT_BG, SURFACE, HEADER, PRIMARY, SUCCESS, DANGER, SECONDARY, TEXT
 
 
 MONEY = Decimal("0.01")
@@ -20,7 +23,7 @@ class Billing:
         self.root = root
         self.root.title("Super Market Billing")
         self.root.geometry("1350x700")
-        self.root.configure(bg="#ecf0f1")
+        self.root.configure(bg=ROOT_BG)
         self.root.resizable(False, False)
 
         self.cart = {}
@@ -47,7 +50,7 @@ class Billing:
         self.search_text = StringVar()
         search_entry = Entry(top, textvariable=self.search_text, font=("Arial", 11), width=30)
         search_entry.place(x=270, y=42)
-        search_entry.bind("<Return>", lambda event: self.search_product())
+        search_entry.bind("<Return>", lambda event: self.scan_barcode())
         search_entry.bind("<KeyRelease>", lambda event: self.search_product())
 
         Label(top, text="Quantity", bg="white", font=("Arial", 11, "bold")).place(x=555, y=15)
@@ -401,13 +404,71 @@ class Billing:
                        WHERE id=%s""",
                     (product["qty"], product["qty"], product_id),
                 )
+                cur.execute(
+                    "SELECT quantity FROM products WHERE id=%s",
+                    (product_id,),
+                )
+                quantity_after = int(cur.fetchone()[0])
+                cur.execute(
+                    """INSERT INTO stock_movements
+                       (product_id, barcode, product_name, movement_type,
+                        quantity_change, quantity_after, reference_no, note)
+                       VALUES (%s, %s, %s, 'SALE', %s, %s, %s, %s)""",
+                    (product_id, product["barcode"], product["name"],
+                     -product["qty"], quantity_after, invoice_no, "Sale checkout"),
+                )
 
             con.commit()
             change = money(paid - total)
-            messagebox.showinfo(
-                "Sale Completed",
-                "Invoice: {}\nTotal: ₹{:.2f}\nChange: ₹{:.2f}".format(invoice_no, total, change),
+
+            pdf_path = None
+            pdf_error = None
+            try:
+                cur.execute("SELECT setting_key, setting_value FROM shop_settings")
+                shop = dict(cur.fetchall())
+
+                items = []
+                for product_id, product in self.cart.items():
+                    line_subtotal = money(product["price"] * product["qty"])
+                    line_gst = money(line_subtotal * product["gst"] / Decimal("100"))
+                    items.append({
+                        "barcode": product["barcode"],
+                        "product_name": product["name"],
+                        "quantity": product["qty"],
+                        "unit_price": product["price"],
+                        "gst_percent": product["gst"],
+                        "line_total": money(line_subtotal + line_gst),
+                    })
+
+                pdf_path = generate_invoice_pdf(
+                    INVOICE_DIR / "{}.pdf".format(invoice_no),
+                    {
+                        "invoice_no": invoice_no,
+                        "created_at": datetime.now(),
+                        "customer_name": self.customer_name.get(),
+                        "payment_method": self.payment_method.get(),
+                        "subtotal": subtotal,
+                        "tax_amount": tax,
+                        "discount": discount,
+                        "total_amount": total,
+                        "paid_amount": paid,
+                        "shop": shop,
+                        "items": items,
+                    },
+                )
+                open_pdf(pdf_path)
+            except Exception as error:
+                pdf_error = str(error)
+
+            message_text = "Invoice: {}\nTotal: ₹{:.2f}\nChange: ₹{:.2f}".format(
+                invoice_no, total, change
             )
+            if pdf_path:
+                message_text += "\n\nPDF saved:\n{}".format(pdf_path)
+            elif pdf_error:
+                message_text += "\n\nPDF could not be created: {}".format(pdf_error)
+
+            messagebox.showinfo("Sale Completed", message_text)
             self.clear_cart()
             self.search_product()
         except Exception as error:
@@ -415,6 +476,65 @@ class Billing:
             messagebox.showerror("Checkout Failed", str(error))
         finally:
             con.close()
+
+    def scan_barcode(self):
+        barcode = normalize_barcode(self.search_text.get())
+        if not barcode:
+            return
+
+        con = connect_db()
+        if con is None:
+            return
+
+        try:
+            cur = con.cursor()
+            cur.execute(
+                """SELECT id, barcode, product_name, selling_price, gst, quantity
+                   FROM products WHERE barcode=%s LIMIT 1""",
+                (barcode,),
+            )
+            row = cur.fetchone()
+        except Exception as error:
+            messagebox.showerror("Database Error", str(error))
+            return
+        finally:
+            con.close()
+
+        if row is None:
+            messagebox.showerror("Unknown Barcode", "No product found for barcode {}.".format(barcode))
+            self.search_text.set("")
+            self.search_product()
+            return
+
+        product = {
+            "id": int(row[0]), "barcode": row[1] or "", "name": row[2],
+            "price": money(row[3]), "gst": money(row[4]), "stock": int(row[5]),
+        }
+
+        try:
+            qty = int(self.quantity.get())
+        except ValueError:
+            messagebox.showerror("Error", "Quantity must be a whole number.")
+            return
+
+        if qty <= 0:
+            messagebox.showerror("Error", "Quantity must be greater than zero.")
+            return
+
+        existing_qty = self.cart.get(product["id"], {}).get("qty", 0)
+        if existing_qty + qty > product["stock"]:
+            messagebox.showerror("Stock Error", "Only {} units are available.".format(product["stock"]))
+            return
+
+        if product["id"] in self.cart:
+            self.cart[product["id"]]["qty"] = existing_qty + qty
+        else:
+            product["qty"] = qty
+            self.cart[product["id"]] = product
+
+        self.search_text.set("")
+        self.render_cart()
+        self.search_product()
 
 
 if __name__ == "__main__":

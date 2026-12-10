@@ -3,6 +3,7 @@ from tkinter import ttk, messagebox, filedialog
 from PIL import Image, ImageTk 
 from db import connect_db 
 from tkcalendar import DateEntry  
+from modules.theme import ROOT_BG, SURFACE, HEADER, PRIMARY, SUCCESS, DANGER, SECONDARY, TEXT
 
 import os
 import shutil 
@@ -15,7 +16,7 @@ class Product:
         self.root = root
         self.root.title("Super Market Billing System - Product Management")
         self.root.geometry("1350x700")
-        self.root.configure(bg="#ecf0f1")
+        self.root.configure(bg=ROOT_BG)
         self.root.resizable(False, False)
 
         
@@ -839,4 +840,4 @@ if __name__ == "__main__":
 
     Product(root)
 
-    root.mainloop() 
+    root.mainloop()

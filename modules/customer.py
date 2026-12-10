@@ -1,6 +1,7 @@
 from tkinter import *
 from tkinter import ttk, messagebox
 from db import connect_db 
+from modules.theme import ROOT_BG, SURFACE, HEADER, PRIMARY, SUCCESS, DANGER, SECONDARY, TEXT
 
 class Customer:
 
@@ -9,7 +10,7 @@ class Customer:
         self.root = root
         self.root.title("Super Market Billing System - Customer Management")
         self.root.geometry("1350x700")
-        self.root.configure(bg="#ecf0f1")
+        self.root.configure(bg=ROOT_BG)
         self.root.resizable(False, False)
 
         self.customer_id = ""
@@ -662,4 +663,3 @@ if __name__ == "__main__":
     obj = Customer(root)
     root.mainloop()
 
-        

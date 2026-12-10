@@ -3,6 +3,7 @@ from tkinter import messagebox
 import hmac
 
 from db import connect_db, hash_password, verify_password
+from modules.theme import ROOT_BG, SURFACE, HEADER, PRIMARY, PRIMARY_DARK, SUCCESS, TEXT
 
 class Login:
 
@@ -12,12 +13,12 @@ class Login:
         self.root.title("Super Market Billing System")
         self.root.geometry("900x500")
         self.root.resizable(False, False)
-        self.root.configure(bg="#ECF0F1")
+        self.root.configure(bg=ROOT_BG)
 
         title = Label(
             self.root,
             text="SUPER MARKET BILLING SYSTEM",
-            bg="#2C3E50",
+            bg=HEADER,
             fg="white",
             font=("Arial", 22, "bold"),
             pady=15
@@ -26,8 +27,8 @@ class Login:
 
         login_frame = Frame(
             self.root,
-            bg="white",
-            bd=3,
+            bg=SURFACE,
+            bd=2,
             relief=RIDGE
         )
         login_frame.place(x=250, y=90, width=400, height=330)
@@ -35,15 +36,15 @@ class Login:
         Label(
             login_frame,
             text="ADMIN LOGIN",
-            bg="white",
-            fg="#2C3E50",
+            bg=SURFACE,
+            fg=PRIMARY_DARK,
             font=("Arial", 18, "bold")
         ).pack(pady=20)
 
         Label(
             login_frame,
             text="Username",
-            bg="white",
+            bg=SURFACE,
             font=("Arial", 12)
         ).pack(anchor="w", padx=30)
 
@@ -56,7 +57,7 @@ class Login:
         Label(
             login_frame,
             text="Password",
-            bg="white",
+            bg=SURFACE,
             font=("Arial", 12)
         ).pack(anchor="w", padx=30)
 
@@ -73,7 +74,7 @@ class Login:
             login_frame,
             text="Show Password",
             command=self.toggle_password,
-            bg="#3498DB",
+            bg=PRIMARY,
             fg="white"
         )
         self.btn_show.pack(pady=10)
@@ -82,7 +83,7 @@ class Login:
             login_frame,
             text="LOGIN",
             command=self.login,
-            bg="#27AE60",
+            bg=SUCCESS,
             fg="white",
             font=("Arial", 12, "bold"),
             width=20
