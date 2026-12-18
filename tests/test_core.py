@@ -9,7 +9,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from modules.db import connect_db, hash_password, verify_password
-from modules.billing import money
+from modules.billing import money, cart_pricing_changed
 from modules.invoice import generate_invoice_pdf
 from modules.returns import refundable_quantity, refund_line_amount
 from modules.purchase import money as purchase_money, purchase_line_total, outstanding_amount as purchase_outstanding
@@ -37,6 +37,13 @@ class BillingCalculationTests(unittest.TestCase):
 
     def test_money_rounds_to_two_decimal_places(self):
         self.assertEqual(money("12.345"), Decimal("12.35"))
+
+    def test_cart_pricing_change_detects_price_and_gst_updates(self):
+        product = {"price": Decimal("10.00"), "gst": Decimal("5.00")}
+
+        self.assertFalse(cart_pricing_changed(product, Decimal("10.00"), Decimal("5.00")))
+        self.assertTrue(cart_pricing_changed(product, Decimal("12.00"), Decimal("5.00")))
+        self.assertTrue(cart_pricing_changed(product, Decimal("10.00"), Decimal("12.00")))
 
 
 class InvoicePdfTests(unittest.TestCase):

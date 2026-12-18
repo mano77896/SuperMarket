@@ -17,6 +17,13 @@ def money(value):
     return Decimal(str(value)).quantize(MONEY, rounding=ROUND_HALF_UP)
 
 
+def cart_pricing_changed(product, current_price, current_gst):
+    return (
+        money(product["price"]) != money(current_price)
+        or money(product["gst"]) != money(current_gst)
+    )
+
+
 class Billing:
 
     def __init__(self, root):
@@ -364,17 +371,35 @@ class Billing:
         try:
             con.start_transaction()
             cur = con.cursor()
+            pricing_updates = {}
 
             for product_id, product in self.cart.items():
                 cur.execute(
-                    "SELECT quantity FROM products WHERE id=%s FOR UPDATE",
+                    "SELECT selling_price, gst, quantity FROM products WHERE id=%s FOR UPDATE",
                     (product_id,),
                 )
                 row = cur.fetchone()
                 if row is None:
                     raise RuntimeError("Product no longer exists.")
-                if int(row[0]) < product["qty"]:
+                current_price = money(row[0])
+                current_gst = money(row[1])
+                if cart_pricing_changed(product, current_price, current_gst):
+                    pricing_updates[product_id] = (current_price, current_gst)
+                if int(row[2]) < product["qty"]:
                     raise RuntimeError("Insufficient stock for {}.".format(product["name"]))
+
+            if pricing_updates:
+                con.rollback()
+                for product_id, (current_price, current_gst) in pricing_updates.items():
+                    self.cart[product_id]["price"] = current_price
+                    self.cart[product_id]["gst"] = current_gst
+                self.render_cart()
+                messagebox.showwarning(
+                    "Price or GST Updated",
+                    "A product's price or GST changed since it was added. The cart has been updated. "
+                    "Review the new total and complete the sale again to confirm.",
+                )
+                return
 
             cur.execute(
                 """INSERT INTO sales
