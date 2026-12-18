@@ -215,7 +215,8 @@ class PurchaseReports:
 
     def record_payment(self):
         supplier = self.payment_supplier.get()
-        if supplier not in self.suppliers:
+        supplier_id = self.suppliers.get(supplier)
+        if supplier_id is None:
             messagebox.showerror("Error", "Select a supplier.")
             return
         try:
@@ -228,9 +229,7 @@ class PurchaseReports:
             return
 
         selection = self.purchase_table.selection()
-        purchase_id = None
-        if selection:
-            purchase_id = int(self.purchase_table.item(selection[0], "values")[0])
+        purchase_id = int(self.purchase_table.item(selection[0], "values")[0]) if selection else None
 
         payment_no = "PAY-{}-{}".format(uuid.uuid4().hex[:10].upper(), date.today().strftime("%Y%m%d"))
         con = connect_db()
@@ -239,19 +238,46 @@ class PurchaseReports:
         try:
             con.start_transaction()
             cur = con.cursor()
+
+            if purchase_id:
+                cur.execute(
+                    "SELECT total_amount, paid_amount, supplier_id FROM purchases WHERE id=%s FOR UPDATE",
+                    (purchase_id,),
+                )
+                purchase = cur.fetchone()
+                if purchase is None:
+                    raise RuntimeError("Selected purchase no longer exists.")
+                if purchase[2] != supplier_id:
+                    raise RuntimeError("The selected purchase belongs to a different supplier.")
+                balance = outstanding_amount(purchase[0], purchase[1])
+            else:
+                cur.execute(
+                    """SELECT COALESCE(SUM(total_amount), 0),
+                              COALESCE(SUM(paid_amount), 0)
+                       FROM purchases WHERE supplier_id=%s""",
+                    (supplier_id,),
+                )
+                totals = cur.fetchone()
+                balance = outstanding_amount(totals[0], totals[1])
+
+            if amount > balance:
+                raise RuntimeError("Payment amount exceeds the outstanding balance of ₹{:.2f}.".format(balance))
+
             cur.execute(
                 """INSERT INTO supplier_payments
                    (payment_no, supplier_id, purchase_id, amount, payment_method, note)
                    VALUES (%s, %s, %s, %s, %s, %s)""",
-                (payment_no, self.suppliers[supplier], purchase_id, amount,
+                (payment_no, supplier_id, purchase_id, amount,
                  self.payment_method.get(), self.payment_note.get().strip() or None),
             )
             if purchase_id:
                 cur.execute(
                     """UPDATE purchases SET paid_amount=paid_amount+%s
-                       WHERE id=%s AND supplier_id=%s""",
-                    (amount, purchase_id, self.suppliers[supplier]),
+                       WHERE id=%s AND supplier_id=%s AND paid_amount+%s <= total_amount""",
+                    (amount, purchase_id, supplier_id, amount),
                 )
+                if cur.rowcount != 1:
+                    raise RuntimeError("Payment would exceed the purchase balance.")
             con.commit()
             messagebox.showinfo("Payment Recorded", "Payment: {}\nAmount: ₹{:.2f}".format(payment_no, amount))
             self.payment_amount.set("")
@@ -324,6 +350,10 @@ class PurchaseReports:
             messagebox.showinfo("Export Successful", "Report saved to:\n{}".format(filename))
         except Exception as error:
             messagebox.showerror("Export Failed", str(error))
+
+def outstanding_amount(total, paid):
+    balance = Decimal(str(total)) - Decimal(str(paid))
+    return max(balance, Decimal("0")).quantize(Decimal("0.01"))
 
 
 if __name__ == "__main__":

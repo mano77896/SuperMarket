@@ -22,6 +22,11 @@ def purchase_line_total(quantity, unit_cost, gst_percent):
     return money(subtotal + gst), money(subtotal), money(gst)
 
 
+def outstanding_amount(total, paid):
+    balance = money(total) - money(paid)
+    return max(balance, Decimal("0"))
+
+
 class Purchase:
 
     def __init__(self, root):
@@ -323,6 +328,9 @@ class Purchase:
             total = Decimal("0")
         if paid < 0:
             messagebox.showerror("Error", "Paid amount cannot be negative.")
+            return
+        if paid > total:
+            messagebox.showerror("Payment Error", "Paid amount cannot exceed the purchase total.")
             return
 
         supplier_id = self.suppliers.get(self.supplier_name.get())

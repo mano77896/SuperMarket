@@ -12,7 +12,8 @@ from modules.db import connect_db, hash_password, verify_password
 from modules.billing import money
 from modules.invoice import generate_invoice_pdf
 from modules.returns import refundable_quantity, refund_line_amount
-from modules.purchase import money as purchase_money, purchase_line_total
+from modules.purchase import money as purchase_money, purchase_line_total, outstanding_amount as purchase_outstanding
+from modules.purchase_reports import outstanding_amount as supplier_outstanding
 from modules.barcode import normalize_barcode, is_valid_barcode, barcode_matches
 from modules.backup import database_settings, find_mysql_tool
 
@@ -176,6 +177,11 @@ class PurchaseCalculationTests(unittest.TestCase):
 
     def test_purchase_money_rounds(self):
         self.assertEqual(purchase_money("12.345"), Decimal("12.35"))
+
+    def test_outstanding_amount_never_becomes_negative(self):
+        self.assertEqual(purchase_outstanding("177.00", "50.00"), Decimal("127.00"))
+        self.assertEqual(purchase_outstanding("177.00", "200.00"), Decimal("0"))
+        self.assertEqual(supplier_outstanding("177.00", "50.00"), Decimal("127.00"))
 
 
 class BarcodeTests(unittest.TestCase):
