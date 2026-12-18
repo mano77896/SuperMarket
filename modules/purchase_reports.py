@@ -224,12 +224,15 @@ class PurchaseReports:
         except (InvalidOperation, ValueError):
             messagebox.showerror("Error", "Payment amount must be numeric.")
             return
-        if amount <= 0:
+        if not amount.is_finite() or amount <= 0:
             messagebox.showerror("Error", "Payment amount must be greater than zero.")
             return
 
         selection = self.purchase_table.selection()
-        purchase_id = int(self.purchase_table.item(selection[0], "values")[0]) if selection else None
+        if not selection:
+            messagebox.showerror("Purchase Required", "Select the purchase this payment should be allocated to.")
+            return
+        purchase_id = int(self.purchase_table.item(selection[0], "values")[0])
 
         payment_no = "PAY-{}-{}".format(uuid.uuid4().hex[:10].upper(), date.today().strftime("%Y%m%d"))
         con = connect_db()
@@ -249,19 +252,7 @@ class PurchaseReports:
                     raise RuntimeError("Selected purchase no longer exists.")
                 if purchase[2] != supplier_id:
                     raise RuntimeError("The selected purchase belongs to a different supplier.")
-                balance = outstanding_amount(purchase[0], purchase[1])
-            else:
-                cur.execute(
-                    """SELECT COALESCE(SUM(total_amount), 0),
-                              COALESCE(SUM(paid_amount), 0)
-                       FROM purchases WHERE supplier_id=%s""",
-                    (supplier_id,),
-                )
-                totals = cur.fetchone()
-                balance = outstanding_amount(totals[0], totals[1])
-
-            if amount > balance:
-                raise RuntimeError("Payment amount exceeds the outstanding balance of ₹{:.2f}.".format(balance))
+                validate_purchase_payment(purchase_id, amount, purchase[0], purchase[1])
 
             cur.execute(
                 """INSERT INTO supplier_payments
@@ -354,6 +345,20 @@ class PurchaseReports:
 def outstanding_amount(total, paid):
     balance = Decimal(str(total)) - Decimal(str(paid))
     return max(balance, Decimal("0")).quantize(Decimal("0.01"))
+
+
+def validate_purchase_payment(purchase_id, amount, total, paid):
+    if purchase_id is None:
+        raise ValueError("A payment must be allocated to a purchase.")
+
+    amount = Decimal(str(amount))
+    if not amount.is_finite() or amount <= 0:
+        raise ValueError("Payment amount must be greater than zero.")
+
+    balance = outstanding_amount(total, paid)
+    if amount > balance:
+        raise ValueError("Payment amount exceeds the outstanding balance of ₹{:.2f}.".format(balance))
+    return balance
 
 
 if __name__ == "__main__":

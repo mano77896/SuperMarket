@@ -13,7 +13,7 @@ from modules.billing import money
 from modules.invoice import generate_invoice_pdf
 from modules.returns import refundable_quantity, refund_line_amount
 from modules.purchase import money as purchase_money, purchase_line_total, outstanding_amount as purchase_outstanding
-from modules.purchase_reports import outstanding_amount as supplier_outstanding
+from modules.purchase_reports import outstanding_amount as supplier_outstanding, validate_purchase_payment
 from modules.barcode import normalize_barcode, is_valid_barcode, barcode_matches
 from modules.backup import database_settings, find_mysql_tool
 
@@ -182,6 +182,17 @@ class PurchaseCalculationTests(unittest.TestCase):
         self.assertEqual(purchase_outstanding("177.00", "50.00"), Decimal("127.00"))
         self.assertEqual(purchase_outstanding("177.00", "200.00"), Decimal("0"))
         self.assertEqual(supplier_outstanding("177.00", "50.00"), Decimal("127.00"))
+
+    def test_supplier_payment_requires_a_purchase_allocation(self):
+        with self.assertRaisesRegex(ValueError, "allocated to a purchase"):
+            validate_purchase_payment(None, Decimal("25.00"), Decimal("100.00"), Decimal("0.00"))
+
+    def test_supplier_payment_must_fit_purchase_balance(self):
+        balance = validate_purchase_payment(1, Decimal("25.00"), Decimal("100.00"), Decimal("40.00"))
+        self.assertEqual(balance, Decimal("60.00"))
+
+        with self.assertRaisesRegex(ValueError, "exceeds the outstanding balance"):
+            validate_purchase_payment(1, Decimal("60.01"), Decimal("100.00"), Decimal("40.00"))
 
 
 class BarcodeTests(unittest.TestCase):
